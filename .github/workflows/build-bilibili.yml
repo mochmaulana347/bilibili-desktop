@@ -1,0 +1,40 @@
+name: Build BilibiliTV (Pake, Windows)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Rust (MSVC)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable-x86_64-pc-windows-msvc
+
+      - name: Install Pake CLI
+        run: npm install -g pake-cli
+
+      - name: Build BilibiliTV desktop app
+        shell: pwsh
+        run: |
+          pake https://www.bilibili.tv/id/ --name BilibiliTV --width 1280 --height 800 --maximize --wasm
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Get-ChildItem -Recurse -Include *.exe, *.msi |
+            Where-Object { $_.FullName -notmatch 'node_modules' } |
+            ForEach-Object { Copy-Item $_.FullName dist/ }
+          Get-ChildItem dist
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: BilibiliTV-windows
+          path: dist/
+          if-no-files-found: error
